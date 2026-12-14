@@ -1,0 +1,92 @@
+:root {
+  --bg: #f4f5f7;
+  --card: #fff;
+  --text: #1c1e21;
+  --muted: #6b7280;
+  --border: #d9dce1;
+  --accent: #2563eb;
+  --ok: #15803d;
+  --err: #b91c1c;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111317;
+    --card: #1c1f25;
+    --text: #e8eaed;
+    --muted: #9aa0a6;
+    --border: #343a44;
+    --accent: #60a5fa;
+    --ok: #4ade80;
+    --err: #f87171;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Hiragino Sans", "BIZ UDGothic", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+main { max-width: 32rem; margin: 0 auto; padding: 1rem; }
+h1 { font-size: 1.3rem; margin: .5rem 0 1rem; }
+h2 { font-size: 1.1rem; margin: 0; }
+h3 { font-size: .9rem; color: var(--muted); margin: 1.2rem 0 .5rem; font-weight: 600; }
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+.card header { display: flex; align-items: center; justify-content: space-between; margin-bottom: .8rem; }
+.badge {
+  font-size: .85rem; padding: .15rem .6rem; border-radius: 999px;
+  border: 1px solid var(--border); color: var(--muted);
+}
+.badge.on { color: var(--ok); border-color: var(--ok); }
+.status { display: flex; gap: 1.5rem; margin: 0 0 .8rem; }
+.status dt { font-size: .8rem; color: var(--muted); }
+.status dd { margin: 0; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .5rem; margin-bottom: .5rem; }
+.row.wrap { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); }
+button {
+  font: inherit; font-size: 1rem;
+  min-height: 3rem; padding: .4rem .6rem;
+  border-radius: 10px; border: 1px solid var(--border);
+  background: var(--bg); color: var(--text);
+  cursor: pointer; touch-action: manipulation;
+}
+button:active { transform: scale(.97); }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.current { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+button.pressed { border-color: var(--err); color: var(--err); }
+.muted { color: var(--muted); font-size: .9rem; margin: 0; }
+.error { color: var(--err); font-size: .9rem; margin: .5rem 0 0; }
+.program { margin: -.3rem 0 .8rem; font-size: .9rem; color: var(--muted); }
+.program strong { color: var(--text); font-weight: 600; }
+details { border-top: 1px solid var(--border); margin-top: .8rem; padding-top: .6rem; }
+summary { cursor: pointer; font-weight: 600; padding: .3rem 0; }
+details[open] summary { margin-bottom: .6rem; }
+.dpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: .5rem; }
+.dpad .center { background: var(--accent); border-color: var(--accent); color: #fff; }
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; margin-bottom: .5rem; }
+button.c-blue { border-bottom: 4px solid #2563eb; }
+button.c-red { border-bottom: 4px solid #dc2626; }
+button.c-green { border-bottom: 4px solid #16a34a; }
+button.c-yellow { border-bottom: 4px solid #ca8a04; }
+.tabs { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .6rem; }
+.tabs button { min-height: 2.4rem; padding: .2rem .9rem; }
+.channels { max-height: 22rem; overflow-y: auto; }
+.channels button { text-align: left; font-size: .9rem; }
+.channels .num { display: block; font-size: .75rem; color: var(--muted); }
+.setting { display: grid; grid-template-columns: 9rem 1fr; align-items: center; gap: .5rem; padding: .35rem 0; }
+.setting label { font-size: .9rem; }
+.setting select { font: inherit; padding: .4rem; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+.setting .range { display: flex; align-items: center; gap: .5rem; }
+.setting input[type=range] { flex: 1; }
+.setting output { min-width: 2.5rem; text-align: right; font-variant-numeric: tabular-nums; }
+.recordings { list-style: none; padding: 0; margin: 0; }
+.recordings li { padding: .5rem 0; border-top: 1px solid var(--border); font-size: .9rem; }
+.recordings li:first-child { border-top: 0; }
+.recordings .when { display: block; font-size: .8rem; color: var(--muted); }

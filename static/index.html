@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>xr50-remote</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+  <h1>xr50-remote</h1>
+
+  <section id="tv" class="card" hidden>
+    <header>
+      <h2 id="tv-name">テレビ</h2>
+      <span id="tv-state" class="badge">確認中…</span>
+    </header>
+
+    <dl class="status">
+      <div><dt>音量</dt><dd id="tv-volume">–</dd></div>
+      <div><dt>入力</dt><dd id="tv-input">–</dd></div>
+    </dl>
+    <p id="tv-program" class="program" hidden></p>
+
+    <div class="row">
+      <button data-tv="power" data-on="true" class="primary">電源 入</button>
+      <button data-tv="power" data-on="false">電源 切</button>
+      <button data-tv="screen" id="screen-btn" title="音は出したまま画面だけ消します">画面を消す</button>
+    </div>
+
+    <div class="row">
+      <button data-tv="volume" data-step="-1" aria-label="音量を下げる">音量 −</button>
+      <button data-tv="mute" id="mute-btn">消音</button>
+      <button data-tv="volume" data-step="1" aria-label="音量を上げる">音量 ＋</button>
+    </div>
+
+    <h3>入力切替</h3>
+    <div id="tv-inputs" class="row wrap">
+      <p class="muted">電源が入ると入力の一覧が出ます</p>
+    </div>
+
+    <details data-load="remote">
+      <summary>リモコン</summary>
+      <div id="tv-remote"><p class="muted">読み込み中…</p></div>
+    </details>
+    <details data-load="channels">
+      <summary>チャンネル</summary>
+      <div id="tv-channels"><p class="muted">読み込み中…</p></div>
+    </details>
+    <details data-load="apps">
+      <summary>アプリ</summary>
+      <div id="tv-apps" class="row wrap"><p class="muted">読み込み中…</p></div>
+    </details>
+    <details data-load="settings">
+      <summary>画質・音質</summary>
+      <div id="tv-settings"><p class="muted">読み込み中…</p></div>
+    </details>
+    <details data-load="recordings">
+      <summary>録画予約</summary>
+      <div id="tv-recordings"><p class="muted">読み込み中…</p></div>
+    </details>
+
+    <p id="tv-error" class="error" hidden></p>
+  </section>
+
+  <p id="empty" class="muted" hidden>
+    テレビが設定されていません。.env の BRAVIA_HOST と BRAVIA_PSK を設定してください。
+  </p>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

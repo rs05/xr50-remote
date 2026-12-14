@@ -1,0 +1,21 @@
+name: xr50-remote
+
+services:
+  xr50-remote:
+    build: .
+    image: xr50-remote:local
+    container_name: xr50-remote
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "${WEB_PORT:-8780}:8080"
+    read_only: true
+    volumes:
+      # BRAVIA_HOST に .local の名前を書くとき用。コンテナの中からは mDNS が引けないので、
+      # ホストの avahi-daemon に聞く（ソケットだけ読み取り専用で渡す）。
+      - /run/avahi-daemon:/run/avahi-daemon:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 1m
+      timeout: 5s
+      retries: 3
