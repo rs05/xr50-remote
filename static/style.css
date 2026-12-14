@@ -68,9 +68,21 @@ button.pressed { border-color: var(--err); color: var(--err); }
 details { border-top: 1px solid var(--border); margin-top: .8rem; padding-top: .6rem; }
 summary { cursor: pointer; font-weight: 600; padding: .3rem 0; }
 details[open] summary { margin-bottom: .6rem; }
+details.off summary { color: var(--muted); cursor: default; }
+details.off summary::after { content: "（電源が入ると使えます）"; font-weight: normal; font-size: .85rem; }
 .dpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: .5rem; }
 .dpad .center { background: var(--accent); border-color: var(--accent); color: #fff; }
-.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; margin-bottom: .5rem; }
+.remote { margin-top: .8rem; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: .5rem; }
+.dpad button { min-height: 3.6rem; }
+/* 音量（左）・消音（中）・チャンネル（右）。リモコンと同じく ＋ が上 */
+.volch { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .5rem; margin: .8rem 0; }
+.volch .mute { grid-row: span 2; }
+.volch .cap { text-align: center; font-size: .8rem; color: var(--muted); }
+button.big { font-size: 1.5rem; }
+.remote .row, .remote .grid3 { margin-bottom: .5rem; }
+.remote .colors { margin-top: .8rem; }
+button.missing { visibility: hidden; }
 button.c-blue { border-bottom: 4px solid #2563eb; }
 button.c-red { border-bottom: 4px solid #dc2626; }
 button.c-green { border-bottom: 4px solid #16a34a; }

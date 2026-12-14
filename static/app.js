@@ -69,6 +69,13 @@ function renderTv(s) {
     b.disabled = s.power === null || (!on && !isPowerOn);
   }
   showError($("tv-error"), (s.errors || []).join(" / "));
+  if (on && remoteState === null) loadRemote();
+
+  // 折りたたみの欄はテレビに問い合わせるので、電源が入っているときだけ開ける
+  for (const d of document.querySelectorAll("#tv details[data-load]")) {
+    d.classList.toggle("off", !on);
+    if (!on) d.open = false;
+  }
 }
 
 async function refreshTv() {
@@ -154,13 +161,16 @@ function renderProgram(cur) {
 
 const loaded = {};
 const LOADERS = {
-  remote: loadRemote, channels: loadChannels, apps: loadApps,
+  channels: loadChannels, apps: loadApps,
   settings: loadSettings, recordings: loadRecordings,
 };
 // 一覧はめったに変わらないので一度だけ。設定と録画は開くたびに読み直す
-const LOAD_ONCE = new Set(["remote", "channels", "apps"]);
+const LOAD_ONCE = new Set(["channels", "apps"]);
 
 for (const d of document.querySelectorAll("#tv details[data-load]")) {
+  d.querySelector("summary").addEventListener("click", (ev) => {
+    if (d.classList.contains("off")) ev.preventDefault();
+  });
   d.addEventListener("toggle", async () => {
     const what = d.dataset.load;
     if (!d.open || (LOAD_ONCE.has(what) && loaded[what])) return;
@@ -174,35 +184,23 @@ for (const d of document.querySelectorAll("#tv details[data-load]")) {
   });
 }
 
-const REMOTE_LAYOUT = [
-  ["dpad", [null, "Up", null, "Left", "Confirm", "Right", "Return", "Down", "Home"]],
-  ["row", ["Options", "GGuide", "Display"]],
-  ["row", ["ChannelDown", "ChannelUp"]],
-  ["grid4", ["Num1", "Num2", "Num3", "Num4", "Num5", "Num6", "Num7", "Num8",
-             "Num9", "Num0", "Num11", "Num12"]],
-  ["row", ["Digital", "BS", "CS"]],
-  ["row", ["Blue", "Red", "Green", "Yellow"]],
-  ["row", ["Ddata", "SubTitle"]],
-  ["row", ["Rewind", "Play", "Pause", "Stop", "Forward"]],
-  ["row", ["Prev", "Next"]],
-];
-const COLOR_CLASS = { Blue: "c-blue", Red: "c-red", Green: "c-green", Yellow: "c-yellow" };
+// リモコンのボタンは index.html に並べてある。テレビが持っていないボタンは隠す
+// （場所は残して、ほかのボタンの並びを崩さない）
+let remoteState = null;  // null: まだ / "loading" / "done"
 
-function loadRemote({ buttons }) {
-  const labels = Object.fromEntries(buttons.map((b) => [b.name, b.label]));
-  const box = $("tv-remote");
-  box.replaceChildren();
-  for (const [cls, names] of REMOTE_LAYOUT) {
-    const items = names.map((n) => {
-      if (!n || !labels[n]) return cls === "dpad" ? el("span") : null;
-      const b = el("button", { "data-tv": "remote", "data-button": n }, labels[n]);
-      if (n === "Confirm") b.classList.add("center");
-      if (COLOR_CLASS[n]) b.classList.add(COLOR_CLASS[n]);
-      return b;
-    }).filter(Boolean);
-    if (items.some((i) => i.tagName === "BUTTON")) box.append(el("div", { class: cls }, ...items));
+async function loadRemote() {
+  remoteState = "loading";
+  try {
+    const { buttons } = await api("/api/tv/remote");
+    const names = new Set(buttons.map((b) => b.name));
+    for (const b of document.querySelectorAll('#tv button[data-tv="remote"]')) {
+      b.classList.toggle("missing", !names.has(b.dataset.button));
+    }
+    remoteState = "done";
+  } catch (e) {
+    remoteState = null;  // 次の状態確認でもう一度
+    showError($("tv-error"), e.message);
   }
-  if (!box.children.length) box.append(el("p", { class: "muted" }, "使えるボタンがありません"));
 }
 
 let channelSources = [];

@@ -23,16 +23,44 @@
     </dl>
     <p id="tv-program" class="program" hidden></p>
 
+    <!-- 並びは付属のリモコンに近づけている（上から 電源 → 放送 → 数字 → 色 → 十字キー → 音量・チャンネル → 再生） -->
     <div class="row">
-      <button data-tv="power" data-on="true" class="primary">電源 入</button>
-      <button data-tv="power" data-on="false">電源 切</button>
+      <button data-tv="remote" data-button="Display">画面表示</button>
       <button data-tv="screen" id="screen-btn" title="音は出したまま画面だけ消します">画面を消す</button>
+      <button data-tv="power" data-on="false" aria-label="電源 切">⏻ 切</button>
+      <button data-tv="power" data-on="true" class="primary" aria-label="電源 入">⏻ 入</button>
     </div>
 
-    <div class="row">
-      <button data-tv="volume" data-step="-1" aria-label="音量を下げる">音量 −</button>
-      <button data-tv="mute" id="mute-btn">消音</button>
-      <button data-tv="volume" data-step="1" aria-label="音量を上げる">音量 ＋</button>
+    <div class="remote">
+      <div class="row">
+        <button data-tv="remote" data-button="Digital">地デジ</button>
+        <button data-tv="remote" data-button="BS">BS</button>
+        <button data-tv="remote" data-button="CS">CS</button>
+      </div>
+      <div class="grid3">
+        <button data-tv="remote" data-button="Num1">1</button>
+        <button data-tv="remote" data-button="Num2">2</button>
+        <button data-tv="remote" data-button="Num3">3</button>
+        <button data-tv="remote" data-button="Num4">4</button>
+        <button data-tv="remote" data-button="Num5">5</button>
+        <button data-tv="remote" data-button="Num6">6</button>
+        <button data-tv="remote" data-button="Num7">7</button>
+        <button data-tv="remote" data-button="Num8">8</button>
+        <button data-tv="remote" data-button="Num9">9</button>
+        <button data-tv="remote" data-button="Num0">10</button>
+        <button data-tv="remote" data-button="Num11">11</button>
+        <button data-tv="remote" data-button="Num12">12</button>
+      </div>
+      <div class="row colors">
+        <button data-tv="remote" data-button="Blue" class="c-blue">青</button>
+        <button data-tv="remote" data-button="Red" class="c-red">赤</button>
+        <button data-tv="remote" data-button="Green" class="c-green">緑</button>
+        <button data-tv="remote" data-button="Yellow" class="c-yellow">黄</button>
+      </div>
+      <div class="row">
+        <button data-tv="remote" data-button="GGuide">番組表</button>
+        <button data-tv="remote" data-button="Options">オプション</button>
+      </div>
     </div>
 
     <h3>入力切替</h3>
@@ -40,23 +68,58 @@
       <p class="muted">電源が入ると入力の一覧が出ます</p>
     </div>
 
-    <details data-load="remote">
-      <summary>リモコン</summary>
-      <div id="tv-remote"><p class="muted">読み込み中…</p></div>
-    </details>
-    <details data-load="channels">
+    <div class="remote">
+      <div class="dpad">
+        <span></span>
+        <button data-tv="remote" data-button="Up" aria-label="上">▲</button>
+        <span></span>
+        <button data-tv="remote" data-button="Left" aria-label="左">◀</button>
+        <button data-tv="remote" data-button="Confirm" class="center">決定</button>
+        <button data-tv="remote" data-button="Right" aria-label="右">▶</button>
+        <button data-tv="remote" data-button="Return">戻る</button>
+        <button data-tv="remote" data-button="Down" aria-label="下">▼</button>
+        <button data-tv="remote" data-button="Home">ホーム</button>
+      </div>
+      <div class="volch">
+        <span class="cap">音量</span>
+        <span></span>
+        <span class="cap">チャンネル</span>
+        <button data-tv="volume" data-step="1" aria-label="音量を上げる" class="big">＋</button>
+        <button data-tv="mute" id="mute-btn" class="mute">消音</button>
+        <button data-tv="remote" data-button="ChannelUp" aria-label="チャンネル ＋" class="big">＋</button>
+        <button data-tv="volume" data-step="-1" aria-label="音量を下げる" class="big">−</button>
+        <button data-tv="remote" data-button="ChannelDown" aria-label="チャンネル −" class="big">−</button>
+      </div>
+      <div class="row">
+        <button data-tv="remote" data-button="SubTitle">字幕</button>
+        <button data-tv="remote" data-button="Ddata">dデータ</button>
+      </div>
+      <div class="row">
+        <button data-tv="remote" data-button="Rewind" aria-label="巻戻し">◀◀</button>
+        <button data-tv="remote" data-button="Play" aria-label="再生">▶</button>
+        <button data-tv="remote" data-button="Forward" aria-label="早送り">▶▶</button>
+      </div>
+      <div class="row">
+        <button data-tv="remote" data-button="Prev" aria-label="前">|◀◀</button>
+        <button data-tv="remote" data-button="Pause" aria-label="一時停止">❚❚</button>
+        <button data-tv="remote" data-button="Stop" aria-label="停止">■</button>
+        <button data-tv="remote" data-button="Next" aria-label="次">▶▶|</button>
+      </div>
+    </div>
+
+    <details data-load="channels" class="off">
       <summary>チャンネル</summary>
       <div id="tv-channels"><p class="muted">読み込み中…</p></div>
     </details>
-    <details data-load="apps">
+    <details data-load="apps" class="off">
       <summary>アプリ</summary>
       <div id="tv-apps" class="row wrap"><p class="muted">読み込み中…</p></div>
     </details>
-    <details data-load="settings">
+    <details data-load="settings" class="off">
       <summary>画質・音質</summary>
       <div id="tv-settings"><p class="muted">読み込み中…</p></div>
     </details>
-    <details data-load="recordings">
+    <details data-load="recordings" class="off">
       <summary>録画予約</summary>
       <div id="tv-recordings"><p class="muted">読み込み中…</p></div>
     </details>
