@@ -117,7 +117,65 @@ async function tvAction(button) {
 
 $("tv").addEventListener("click", (ev) => {
   const b = ev.target.closest("button[data-tv]");
+  // 長押しできるボタンは指やマウスでは pointerdown で送る。キーボード（detail 0）だけここで
+  if (b && "repeat" in b.dataset && ev.detail !== 0) return;
   if (b && !b.disabled) tvAction(b);
+});
+
+// --- 長押し（十字キー）: 本物のリモコンのように押している間くり返す -----------
+
+const REPEAT_DELAY_MS = 400;  // 押してからくり返し始めるまで
+const REPEAT_GAP_MS = 100;    // くり返しの間（前の送信が終わってから数える）
+const REPEAT_MAX_MS = 30000;  // 離したのを取りこぼしても、ここで止める
+let held = null;              // 押している間のボタン
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function sendRemote(button) {
+  try {
+    await api("/api/tv/remote", { button: button.dataset.button });
+    return true;
+  } catch (e) {
+    showError($("tv-error"), e.message);
+    return false;
+  }
+}
+
+async function holdRepeat(button) {
+  const start = Date.now();
+  // 一度送るのを待ってからくり返すので、離したあとに送信がたまって残ることはない
+  if (!(await sendRemote(button))) return;
+  await sleep(REPEAT_DELAY_MS);
+  while (held === button && Date.now() - start < REPEAT_MAX_MS) {
+    if (!(await sendRemote(button))) break;
+    await sleep(REPEAT_GAP_MS);
+  }
+}
+
+function release() {
+  if (!held) return;
+  held.classList.remove("held");
+  held = null;
+  setTimeout(refreshTv, 200);
+}
+
+$("tv").addEventListener("pointerdown", (ev) => {
+  const b = ev.target.closest("button[data-repeat]");
+  if (!b || b.disabled || held || ev.button !== 0) return;
+  ev.preventDefault();  // 長押しで文字が選ばれたりメニューが出たりしないように
+  b.setPointerCapture(ev.pointerId);
+  held = b;
+  b.classList.add("held");
+  showError($("tv-error"), "");
+  holdRepeat(b);
+});
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  $("tv").addEventListener(type, release);
+}
+window.addEventListener("blur", release);
+document.addEventListener("visibilitychange", release);
+$("tv").addEventListener("contextmenu", (ev) => {
+  if (ev.target.closest("button[data-repeat]")) ev.preventDefault();
 });
 
 function el(tag, attrs = {}, ...children) {

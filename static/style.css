@@ -56,7 +56,8 @@ button {
   background: var(--bg); color: var(--text);
   cursor: pointer; touch-action: manipulation;
 }
-button:active { transform: scale(.97); }
+button:active, button.held { transform: scale(.97); }
+button[data-repeat] { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 button:disabled { opacity: .5; cursor: default; }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 button.current { border-color: var(--accent); color: var(--accent); font-weight: 600; }
