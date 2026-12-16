@@ -50,6 +50,8 @@ CHANNELS = {
 class TV:
     def __init__(self):
         self.power = "standby"
+        # True にすると実機のまねをする: 待機中に入を送ると Illegal State（7）で断る
+        self.refuse_power_on = False
         self.volume = 12
         self.mute = False
         self.uri = "extInput:hdmi?port=1"
@@ -110,6 +112,8 @@ def make_handler(tv: TV, psk: str):
             if service == "system" and method == "getPowerStatus":
                 return self.reply(rid, [{"status": tv.power}])
             if service == "system" and method == "setPowerStatus":
+                if p.get("status") and tv.refuse_power_on:
+                    return self.reply(rid, error=(7, "Illegal State"))
                 tv.power = "active" if p.get("status") else "standby"
                 return self.reply(rid, [])
             if service == "audio" and method == "getVolumeInformation":

@@ -5,6 +5,9 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import json
 import os
 import socket
@@ -13,9 +16,10 @@ import sys
 import tempfile
 import threading
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.request
-from http.server import ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -25,6 +29,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import app  # noqa: E402
 import bravia  # noqa: E402
 import mock_bravia  # noqa: E402
+import wake  # noqa: E402
 
 PSK = "test-psk"
 
@@ -260,6 +265,138 @@ class ResolveTest(unittest.TestCase):
         self.assertEqual(tv._addr, "")
         tv.power_status()
         self.assertEqual(tv.address(), f"127.0.0.1:{self.port}")
+
+
+class FakeSwitchBot(BaseHTTPRequestHandler):
+    """SwitchBot API のふり。署名を確かめ、受けた命令を覚えて、偽のテレビをつける。"""
+    received: list = []
+    tv = None
+
+    def log_message(self, *args):
+        pass
+
+    def do_POST(self):
+        h = self.headers
+        want = base64.b64encode(hmac.new(b"sb-secret", (h["Authorization"] + h["t"]
+                                         + h["nonce"]).encode(), hashlib.sha256).digest())
+        ok = h["Authorization"] == "sb-token" and h["sign"].encode() == want
+        body = json.loads(self.rfile.read(int(h["Content-Length"])))
+        if ok:
+            FakeSwitchBot.received.append((self.path, body))
+            # 赤外線の電源ボタンは切り替え: オンのテレビに送ると切れる
+            self.tv.power = "standby" if self.tv.power == "active" else "active"
+        data = json.dumps({"statusCode": 100 if ok else 190, "body": {},
+                           "message": "success" if ok else "wrong sign"}).encode()
+        self.send_response(200 if ok else 401)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(data)
+
+
+class SwitchBotTest(unittest.TestCase):
+    """待機中は REST API で電源が入らないテレビを、SwitchBot の赤外線で入れる。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tv_server = start(mock_bravia.serve(0, PSK))
+        FakeSwitchBot.tv = cls.tv_server.tv
+        cls.sb_server = start(ThreadingHTTPServer(("127.0.0.1", 0), FakeSwitchBot))
+        cls.tv_host = f"127.0.0.1:{cls.tv_server.server_address[1]}"
+        closed = socket.socket()
+        closed.bind(("127.0.0.1", 0))
+        cls.dead_host = f"127.0.0.1:{closed.getsockname()[1]}"  # 誰も待ち受けない
+        closed.close()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.sb_server.shutdown()
+        cls.tv_server.shutdown()
+
+    def setUp(self):
+        FakeSwitchBot.received.clear()
+        self.tv = self.tv_server.tv
+        self.tv.__init__()
+        self.tv.refuse_power_on = True
+
+    def make_app(self, host=None, **env):
+        sb = {"SWITCHBOT_TOKEN": "sb-token", "SWITCHBOT_SECRET": "sb-secret",
+              "SWITCHBOT_DEVICE_ID": "02-ABC123",
+              "SWITCHBOT_API_URL": f"http://127.0.0.1:{self.sb_server.server_address[1]}"}
+        sb.update(env)
+        sb = {k: v for k, v in sb.items() if v is not None}
+        with unittest.mock.patch.dict(os.environ, {"BRAVIA_HOST": host or self.tv_host,
+                                                   "BRAVIA_PSK": PSK, **sb}):
+            for k in ("SWITCHBOT_TOKEN", "SWITCHBOT_SECRET", "SWITCHBOT_DEVICE_ID",
+                      "SWITCHBOT_BUTTON"):
+                if k not in sb:
+                    os.environ.pop(k, None)
+            a = app.App(app.Config())
+        server = start(ThreadingHTTPServer(("127.0.0.1", 0), app.make_handler(a)))
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.base = f"http://127.0.0.1:{server.server_address[1]}"
+        return a
+
+    get = AppTest.get
+    post = AppTest.post
+
+    def test_power_on(self):
+        self.make_app()
+        s = self.get("/api/tv/status")
+        self.assertEqual((s["power"], s["switchbot"]), ("standby", True))
+        self.assertEqual(self.post("/api/tv/power", {"on": True}), (200, {"ok": True}))
+        self.assertEqual(FakeSwitchBot.received, [(
+            "/v1.1/devices/02-ABC123/commands",
+            {"command": "turnOn", "parameter": "default", "commandType": "command"})])
+        self.assertEqual(self.get("/api/tv/status")["power"], "active")
+        self.assertNotIn("setPowerStatus", [m for m, _ in self.tv.calls])
+        # オンのときは送らない（切り替えの赤外線で切れてしまうので）
+        self.post("/api/tv/power", {"on": True})
+        self.assertEqual(len(FakeSwitchBot.received), 1)
+        self.assertEqual(self.tv.power, "active")
+        # 切るのは今まで通り REST API で
+        self.assertEqual(self.post("/api/tv/power", {"on": False})[0], 200)
+        self.assertEqual(self.tv.power, "standby")
+        # 送ってすぐは、待機中でも二度送らない
+        self.post("/api/tv/power", {"on": True})
+        self.assertEqual(len(FakeSwitchBot.received), 1)
+
+    def test_custom_button(self):
+        self.make_app(SWITCHBOT_BUTTON="電源オン")
+        self.post("/api/tv/power", {"on": True})
+        self.assertEqual(FakeSwitchBot.received[0][1],
+                         {"command": "電源オン", "parameter": "default",
+                          "commandType": "customize"})
+
+    def test_tv_unreachable(self):
+        a = self.make_app(self.dead_host)
+        s = self.get("/api/tv/status")
+        self.assertEqual((s["power"], s["switchbot"], s["errors"]), (None, True, []))
+        self.assertEqual(self.post("/api/tv/power", {"on": True})[0], 200)
+        self.assertEqual(len(FakeSwitchBot.received), 1)
+        self.assertTrue(a.config.switchbot)
+
+    def test_bad_secret(self):
+        self.make_app(SWITCHBOT_SECRET="wrong")
+        code, body = self.post("/api/tv/power", {"on": True})
+        self.assertEqual(code, 502)
+        self.assertIn("SwitchBot", body["error"])
+        self.assertNotIn("sb-token", body["error"])
+
+    def test_incomplete(self):
+        a = self.make_app(SWITCHBOT_SECRET=None, SWITCHBOT_DEVICE_ID=None)
+        self.assertIsNone(a.config.switchbot)
+        self.assertIn("SWITCHBOT_SECRET", a.config.switchbot_error)
+        self.assertNotIn("sb-token", a.config.switchbot_error)
+        # 設定が無ければ今まで通り REST API で送る（実機のまねで断られる）
+        self.assertEqual(self.post("/api/tv/power", {"on": True})[0], 502)
+        self.assertEqual(FakeSwitchBot.received, [])
+        self.assertFalse(self.get("/api/tv/status")["switchbot"])
+
+    def test_bad_device_id(self):
+        a = self.make_app(SWITCHBOT_DEVICE_ID="../x")
+        self.assertIsNone(a.config.switchbot)
+        self.assertIn("SWITCHBOT_DEVICE_ID", a.config.switchbot_error)
 
 
 if __name__ == "__main__":

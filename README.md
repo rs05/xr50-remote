@@ -9,6 +9,7 @@ Python の標準ライブラリだけで書いた小さなサーバーで、Dock
 ## できること
 
 - 電源 入/切、音量 ＋/−、消音、入力切替（HDMI）
+- 電源 入 を SwitchBot ハブの赤外線で送る（設定したときだけ）
 - いまの状態（電源・音量・入力）と、放送中なら局と番組名・放送時間
 - 画面だけ消す（音は出したまま。省電力モードを `pictureOff` にし、つけるときは元のモードに戻す）
 - リモコン（十字キー・決定・戻る・ホーム、番組表、数字、地デジ/BS/CS、色ボタン、再生操作など）
@@ -38,7 +39,8 @@ K-55XR50 で動作を確かめています。BRAVIA の REST API は機種で共
 ## テレビ側の準備
 
 1. テレビの設定の「IP 制御」で、認証を「ノーマルと事前共有キー」にし、「事前共有キー」を決める
-2. 「リモート起動」を有効にする（待機中から電源を入れるため）
+2. 「リモート起動」を有効にする（待機中から電源を入れるため）。
+   省電力の設定によって待機中に電源が入らないときは、下の「SwitchBot で電源を入れる」
 3. できればルーターでテレビの IP アドレスを固定する（固定しないなら下の「ホスト名で指定する」）
 
 メニューの場所はソフトウェアの版で違うことがあります。
@@ -69,11 +71,41 @@ docker compose logs -f        # 「待ち受けます」が出れば OK（Ctrl+C
 | `TV_NAME` | ページに出す名前（既定は「テレビ」） |
 | `WEB_PORT` | ページを開くポート（既定 8780） |
 | `BRAVIA_VOLUME_TARGET` | 音量を変える出力先（既定 `speaker`） |
+| `SWITCHBOT_TOKEN` / `SWITCHBOT_SECRET` / `SWITCHBOT_DEVICE_ID` | 電源 入 を SwitchBot で送るとき（下の「SwitchBot で電源を入れる」） |
+| `SWITCHBOT_BUTTON` | 学習させたボタンで電源を入れるときの、そのボタンの名前 |
 
 事前共有キーは `.env` にだけ書きます。`.env` は `.gitignore` と `.dockerignore` で
 除外していて、リポジトリにもイメージにも入りません。ログにも出しません。
 ファイルで渡したいときは `BRAVIA_PSK_FILE=/run/secrets/...` のように `_FILE`
 付きの名前で場所を指定すると、そのファイルの中身を読みます。
+SwitchBot のトークンとシークレットも同じです（`SWITCHBOT_TOKEN_FILE`、`SWITCHBOT_SECRET_FILE`）。
+
+### SwitchBot で電源を入れる
+
+テレビの省電力まわりの設定によっては、待機中のテレビが REST API の電源 入 を
+`Illegal State（7）` で断ります（状態の問い合わせや電源 切 は効きます）。Wake-on-LAN も受けません。
+SwitchBot ハブ（ハブミニ、ハブ 2 など）にテレビのリモコンを登録してあれば、
+電源 入 だけを SwitchBot の赤外線で送れます。ほかの操作は今まで通り REST API です。
+
+1. SwitchBot アプリで、ハブにテレビ（赤外線のリモコン）を登録する
+2. アプリの「プロフィール → 設定」でアプリのバージョンを 10 回たたくと
+   「開発者向けオプション」が出るので、トークンとクライアントシークレットを `.env` の
+   `SWITCHBOT_TOKEN` と `SWITCHBOT_SECRET` に書く
+3. テレビのデバイス ID を調べて `SWITCHBOT_DEVICE_ID` に書く。
+   `set -a; . ./.env; set +a; uv run tools/switchbot_devices.py` で、
+   赤外線の機器の名前と ID の一覧が出ます（読むだけで、何も操作しません）
+4. `docker compose up -d` で作り直す。ログに「電源 入 は SwitchBot（赤外線）で送ります」と出ます
+
+赤外線の電源ボタンは入/切の切り替えのことがあるので、送る前にテレビに電源の状態を聞き、
+オンなら送りません。送ってから 15 秒のうちも送りません（二度押しで切れないように）。
+ふつうは `turnOn`（電源ボタン）を送ります。リモコンのボタンを覚えさせた「DIY」の
+テレビでも、電源ボタンは `turnOn` で届きます（K-55XR50 で確認）。`SWITCHBOT_BUTTON` は、
+「その他」の機器に好きな名前で覚えさせたボタンを送るときだけ書きます。DIY のテレビで
+電源ボタンの名前を書くと、SwitchBot が `internal server error（190）` を返して送れません。
+
+SwitchBot のクラウド（`api.switch-bot.com`）を通るので、このサーバーからインターネットに
+出られる必要があります。1 日に呼べる回数（1 万回）に限りがありますが、
+SwitchBot を呼ぶのは電源 入 を押したときだけです。
 
 ### ホスト名で指定する
 
@@ -126,10 +158,12 @@ python3 -m unittest discover -s tests -v
 |---|---|
 | `app.py` | Web サーバー本体。`static/` を配り、`/api/` でテレビを操作する |
 | `bravia.py` | BRAVIA REST API と IRCC のクライアント、ホスト名の解決 |
+| `wake.py` | 電源 入 を SwitchBot の赤外線で送る |
 | `static/` | ページ（HTML / JS / CSS） |
 | `compose.yaml` / `Dockerfile` | Docker で動かす設定 |
 | `.env.example` | 設定の見本。これをコピーして `.env` を作る |
 | `tools/mock_bravia.py` | 偽のテレビ |
+| `tools/switchbot_devices.py` | SwitchBot の機器のデバイス ID を調べる |
 | `tests/` | 偽のテレビを使った試験 |
 
 ## API
@@ -141,7 +175,7 @@ python3 -m unittest discover -s tests -v
 |---|---|---|
 | GET | `/api/config` | |
 | GET | `/api/tv/status` | |
-| POST | `/api/tv/power` | `{"on": true}` |
+| POST | `/api/tv/power` | `{"on": true}`（SwitchBot の設定があれば、入はそちらで送る） |
 | POST | `/api/tv/volume` | `{"step": 1}`（−1 で下げる）か `{"level": 20}` |
 | POST | `/api/tv/mute` | `{"mute": true}` |
 | POST | `/api/tv/input` | `{"uri": "extInput:hdmi?port=2"}` |

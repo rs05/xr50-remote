@@ -1,7 +1,7 @@
 FROM python:3.12-slim
 
 WORKDIR /app
-COPY app.py bravia.py ./
+COPY app.py bravia.py wake.py ./
 COPY static ./static
 
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1

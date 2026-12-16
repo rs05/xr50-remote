@@ -26,6 +26,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from bravia import Bravia, BraviaError  # noqa: E402
+from wake import SWITCHBOT_API, SwitchBot, WakeError  # noqa: E402
 
 log = logging.getLogger("xr50-remote")
 
@@ -60,6 +61,8 @@ SCREEN_OFF_MODE = "pictureOff"
 # 実機が候補を返さない設定の、受けてよい値（ソニーの API Reference の値）
 SOUND_VALUES = {"outputTerminal": ["speaker", "speaker_hdmi", "hdmi", "audioSystem"]}
 IRCC_CODE = re.compile(r"[A-Za-z0-9+/]+=*")
+# 赤外線の電源ボタンは入/切の切り替えのことがあるので、続けて送らない秒数
+WAKE_COOLDOWN = 15.0
 
 
 def check_setting(items: list[dict], target: str, value, fallback: dict | None = None) -> str:
@@ -108,6 +111,22 @@ class Config:
             psk=secret("BRAVIA_PSK"),
             volume_target=os.environ.get("BRAVIA_VOLUME_TARGET", "speaker"),
         ) if host else None
+        # 電源 入 を SwitchBot の赤外線で送るとき（3 つそろったときだけ）
+        self.switchbot: SwitchBot | None = None
+        self.switchbot_error = ""
+        sb = {k: secret(f"SWITCHBOT_{k}") for k in ("TOKEN", "SECRET")}
+        sb["DEVICE_ID"] = os.environ.get("SWITCHBOT_DEVICE_ID", "").strip()
+        missing = [f"SWITCHBOT_{k}" for k, v in sb.items() if not v]
+        if missing and len(missing) < len(sb):
+            self.switchbot_error = f"{', '.join(missing)} が未設定なので SwitchBot は使いません"
+        elif not missing:
+            try:
+                self.switchbot = SwitchBot(
+                    token=sb["TOKEN"], secret=sb["SECRET"], device_id=sb["DEVICE_ID"],
+                    button=os.environ.get("SWITCHBOT_BUTTON", "").strip(),
+                    api=os.environ.get("SWITCHBOT_API_URL", "").strip() or SWITCHBOT_API)
+            except WakeError as e:
+                self.switchbot_error = str(e)
 
 
 class App:
@@ -122,6 +141,8 @@ class App:
         self._channels: list[dict] = []
         self._channels_at = 0.0
         self._saving_before = "off"  # 画面を消す前の省電力モード
+        self.wake_lock = threading.Lock()
+        self._woke_at = -WAKE_COOLDOWN
 
     # --- テレビ ------------------------------------------------------------
 
@@ -130,12 +151,15 @@ class App:
         status: dict = {"name": self.config.tv_name, "power": None,
                         "volume": None, "mute": None, "maxVolume": None,
                         "inputs": [], "current": None, "screenOff": None,
+                        "switchbot": self.config.switchbot is not None,
                         "errors": []}
         with self.tv_lock:
             try:
                 status["power"] = tv.power_status()
             except BraviaError as e:
-                status["errors"].append(str(e))
+                if not self.config.switchbot:
+                    # SwitchBot で入れるときは、待機中につながらなくてもエラーにしない
+                    status["errors"].append(str(e))
                 return status
             if status["power"] != "active":
                 # 待機中は音量や入力を聞くとエラーになる機種があるので聞かない
@@ -251,8 +275,29 @@ class App:
                 return out
         raise LookupError(what)
 
+    def wake_tv(self) -> bool:
+        """SwitchBot の赤外線で電源を入れる。送らなかったときは False。"""
+        with self.wake_lock:
+            with self.tv_lock:
+                try:
+                    power = self.config.tv.power_status()
+                except BraviaError:
+                    power = None  # つながらないのは待機中だからと見なす
+            if power == "active":
+                return False  # もうついている（赤外線だと切れてしまうことがある）
+            if time.monotonic() - self._woke_at < WAKE_COOLDOWN:
+                return False  # 二度押しで切れないように
+            self.config.switchbot.power_on()  # SwitchBot は tv_lock の外で送る
+            self._woke_at = time.monotonic()
+            return True
+
     def tv_action(self, action: str, body: dict) -> None:
         tv = self.config.tv
+        if action == "power" and body.get("on") is True and self.config.switchbot:
+            # 待機中のテレビは REST API の入を断るので、赤外線で送る
+            sent = self.wake_tv()
+            log.info("電源 入（SwitchBot）: %s", "送信" if sent else "オンか送信直後なので送らず")
+            return
         with self.tv_lock:
             if action == "power":
                 tv.set_power(bool(body.get("on")))
@@ -392,7 +437,7 @@ def make_handler(app: App):
                     return self.error_json("見つかりません", HTTPStatus.NOT_FOUND)
                 except ValueError as e:
                     return self.error_json(str(e))
-                except BraviaError as e:
+                except (BraviaError, WakeError) as e:
                     log.warning("テレビの操作に失敗: %s %s", action, e)
                     return self.error_json(str(e), HTTPStatus.BAD_GATEWAY)
                 log.info("テレビ: %s %s", action, json.dumps(body, ensure_ascii=False))
@@ -411,6 +456,10 @@ def main() -> None:
         log.warning("BRAVIA_HOST が未設定なので、テレビの欄は出ません")
     elif not config.tv.psk:
         log.warning("BRAVIA_PSK が未設定です。操作は 403 になります")
+    if config.switchbot_error:
+        log.warning("電源 入: %s", config.switchbot_error)
+    if config.tv and config.switchbot:
+        log.info("電源 入 は SwitchBot（赤外線）で送ります")
     if config.tv:
         try:
             log.info("テレビ: %s → %s", config.tv.host, config.tv.address())

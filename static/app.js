@@ -30,7 +30,9 @@ function renderTv(s) {
   tvStatus = s;
   const on = s.power === "active";
   const state = $("tv-state");
-  state.textContent = s.power === null ? "接続できません" : on ? "オン" : "待機中";
+  // SwitchBot で電源を入れる設定なら、応答が無いのは待機中だからと見なす
+  const asleep = s.power === null && !!s.switchbot;
+  state.textContent = asleep ? "待機中（応答なし）" : s.power === null ? "接続できません" : on ? "オン" : "待機中";
   state.classList.toggle("on", on);
 
   if (on && s.volume !== null) {
@@ -66,7 +68,7 @@ function renderTv(s) {
 
   for (const b of document.querySelectorAll("#tv button, #tv select, #tv input")) {
     const isPowerOn = b.dataset.tv === "power" && b.dataset.on === "true";
-    b.disabled = s.power === null || (!on && !isPowerOn);
+    b.disabled = isPowerOn ? s.power === null && !asleep : !on;
   }
   showError($("tv-error"), (s.errors || []).join(" / "));
   if (on && remoteState === null) loadRemote();

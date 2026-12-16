@@ -49,6 +49,7 @@ getRemoteControllerInfo 以下の行は、公式資料ではなく実機の応�
 - テレビ放送やアプリの表示中は `getPlayingContentInfo` が入力を返さないことがある。エラーにしない。
 - テレビへの呼び出しは `App.tv_lock` で一度に 1 つにしている。
 - 「画面を消す」は省電力モードを pictureOff にする。消す前のモード（実機はふだん `low`）を覚えておき、つけるときに戻す。アプリを再起動して忘れたときは `off` に戻す。
+- 電源 入 は、`SWITCHBOT_TOKEN` / `SWITCHBOT_SECRET` / `SWITCHBOT_DEVICE_ID` がそろっていれば SwitchBot API v1.1（`POST /v1.1/devices/{id}/commands`、`turnOn`、`SWITCHBOT_BUTTON` があればその customize）で送る（`wake.py`、`App.wake_tv()`）。そろっていなければ今まで通り setPowerStatus。赤外線の電源は切り替えのことがあるので、送る前に getPowerStatus を聞いてオンなら送らず、送ってから `WAKE_COOLDOWN` 秒も送らない。SwitchBot へは `tv_lock` の外で送る。トークンとシークレットはログやエラーに出さない。
 - 音の出力先の値（`speaker`, `speaker_hdmi`, `hdmi`, `audioSystem`）は実機が候補を返さないので `SOUND_VALUES` に書いてある。`speaker` 以外は実機で未確認。
 
 ## 実機の情報（K-55XR50、2026-12 時点）
@@ -64,6 +65,8 @@ getRemoteControllerInfo 以下の行は、公式資料ではなく実機の応�
   - appControl: getApplicationList 1.0, setActiveApp 1.0, getApplicationStatusList 1.0
   - video: getPictureQualitySettings / setPictureQualitySettings 1.0/1.1
   - recording: 録画予約の一覧・追加・削除もあるが、戻せない操作（予約の削除、deleteContent、uninstallApp、requestReboot など）はボタンにしない。
+- 2026-12-15、テレビの省電力まわりの設定を変えたあと: 待機中に setPowerStatus（入）を送ると、ほとんど `Illegal State（7）` で入らない（切ってから 4 秒〜3 分 20 秒後の 6 回）。ただし 2 回は入った（エラーなしで 1 回、7 を返して 20 秒後に 1 回）。決まりは分からなかった。待機中も getPowerStatus などには応答する。getWolMode は待機中 `{"enabled": false}`、WoL のマジックパケット（ホストから LAN のブロードキャストへ）では入らなかった。ネットワークは有線。電源 入 は SwitchBot の赤外線で送ることにした。
+- 2026-12-16、SwitchBot（ハブ 2、DIY TV として電源ボタンを覚えさせた機器）から `turnOn` を送ると、待機中のテレビが 5 秒でついた。同じ機器に customize でボタン名「電源」を送ると `internal server error（190）` で送れなかった。
 - 2026-12-14、上の読むだけのメソッドは実機ですべて応答した（ボタン 40 個中 40 個あり、アプリ 36、局は地デジ 22・BS 60・CS 57・BS4K 10・CS4K 3、録画予約 0 件）。同じ日に、ページの API 経由で setPowerSavingMode（low → pictureOff → low に戻る）、setPictureQualitySettings（明るさ 35 → 36 → 35）、IRCC（Up）が動いた。setActiveApp（アプリの起動）、選局（setPlayContent に tv: の URI）、setSoundSettings（音の出力先の変更）も、ページから実機で動いた（2026-12-14、ユーザーが確認）。
 
 ## 確かめ方
