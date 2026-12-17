@@ -67,6 +67,7 @@ getRemoteControllerInfo 以下の行は、公式資料ではなく実機の応�
   - recording: 録画予約の一覧・追加・削除もあるが、戻せない操作（予約の削除、deleteContent、uninstallApp、requestReboot など）はボタンにしない。
 - 2026-12-15、テレビの省電力まわりの設定を変えたあと: 待機中に setPowerStatus（入）を送ると、ほとんど `Illegal State（7）` で入らない（切ってから 4 秒〜3 分 20 秒後の 6 回）。ただし 2 回は入った（エラーなしで 1 回、7 を返して 20 秒後に 1 回）。決まりは分からなかった。待機中も getPowerStatus などには応答する。getWolMode は待機中 `{"enabled": false}`、WoL のマジックパケット（ホストから LAN のブロードキャストへ）では入らなかった。ネットワークは有線。電源 入 は SwitchBot の赤外線で送ることにした。
 - 2026-12-16、SwitchBot（ハブ 2、DIY TV として電源ボタンを覚えさせた機器）から `turnOn` を送ると、待機中のテレビが 5 秒でついた。同じ機器に customize でボタン名「電源」を送ると `internal server error（190）` で送れなかった。
+- 2026-12-17、番組表（EPG）を返す API は無い。getMethodTypes（応答は `result` でなく `results` に入る）で system / avContent / audio / video / appControl / recording の全メソッドを見たが、番組表のものは無かった（recording も予約・重なり・履歴だけ）。getContentList の局の項目は局名・番号・URI・`visibility` だけで番組は無く、局の URI を渡すと 1.5 は局の一覧、1.0 / 1.2 は Illegal Argument（3）。番組の情報は getPlayingContentInfo の今映している局の今の番組だけ。番組表はリモコンの GGuide でテレビに出す。
 - 2026-12-14、上の読むだけのメソッドは実機ですべて応答した（ボタン 40 個中 40 個あり、アプリ 36、局は地デジ 22・BS 60・CS 57・BS4K 10・CS4K 3、録画予約 0 件）。同じ日に、ページの API 経由で setPowerSavingMode（low → pictureOff → low に戻る）、setPictureQualitySettings（明るさ 35 → 36 → 35）、IRCC（Up）が動いた。setActiveApp（アプリの起動）、選局（setPlayContent に tv: の URI）、setSoundSettings（音の出力先の変更）も、ページから実機で動いた（2026-12-14、ユーザーが確認）。
 
 ## 確かめ方
