@@ -117,19 +117,27 @@ async function tvAction(button) {
 
 $("tv").addEventListener("click", (ev) => {
   const b = ev.target.closest("button[data-tv]");
-  // 長押しできるボタンは指やマウスでは pointerdown で送る。キーボード（detail 0）だけここで
-  if (b && "repeat" in b.dataset && ev.detail !== 0) return;
+  // ホイールの矢印は指やマウスでは pointerdown から扱う。キーボード（detail 0）だけここで
+  if (b && "wheel" in b.dataset && ev.detail !== 0) return;
   if (b && !b.disabled) tvAction(b);
 });
 
-// --- 長押し（十字キー）: 本物のリモコンのように押している間くり返す -----------
+// --- ホイール（十字キー）: iPod のように輪をなぞると上下を送る ------------------
+// 時計回りで ▼、反時計回りで ▲。矢印を押してすぐ離すと 1 回、押し続けるとくり返す。
 
-const REPEAT_DELAY_MS = 400;  // 押してからくり返し始めるまで
+const TURN_START_DEG = 15;    // これだけ回したら「なぞっている」と見なす（それまではタップか長押し）
+const TURN_STEP_DEG = 30;     // 1 回押すごとの角度（1 周で 12 回）
+const TURN_MAX_PENDING = 3;   // 速く回しても送り待ちはここまで（指を止めたら動きも止まるように）
+const REPEAT_DELAY_MS = 400;  // 矢印を押してからくり返し始めるまで
 const REPEAT_GAP_MS = 100;    // くり返しの間（前の送信が終わってから数える）
 const REPEAT_MAX_MS = 30000;  // 離したのを取りこぼしても、ここで止める
-let held = null;              // 押している間のボタン
+const wheel = $("wheel");
+let touch = null;    // 触っている間の状態
+let pending = [];    // 送り待ちのボタン
+let sending = false;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const wheelButton = (name) => wheel.querySelector(`button[data-button="${name}"]`);
 
 async function sendRemote(button) {
   try {
@@ -141,42 +149,98 @@ async function sendRemote(button) {
   }
 }
 
-async function holdRepeat(button) {
-  const start = Date.now();
-  // 一度送るのを待ってからくり返すので、離したあとに送信がたまって残ることはない
-  if (!(await sendRemote(button))) return;
-  await sleep(REPEAT_DELAY_MS);
-  while (held === button && Date.now() - start < REPEAT_MAX_MS) {
-    if (!(await sendRemote(button))) break;
+// 1 つ送り終えてから次を送る（テレビが遅いときにたまらないように）
+async function drain() {
+  if (sending) return;
+  sending = true;
+  while (pending.length) {
+    if (!(await sendRemote(pending.shift()))) pending = [];
+  }
+  sending = false;
+}
+
+function queue(button) {
+  if (!button || button.classList.contains("missing") || pending.length >= TURN_MAX_PENDING) return;
+  pending.push(button);
+  drain();
+}
+
+async function repeatWhileHeld(t) {
+  while (touch === t && Date.now() - t.start < REPEAT_MAX_MS) {
+    if (!(await sendRemote(t.button))) break;
     await sleep(REPEAT_GAP_MS);
   }
 }
 
-function release() {
-  if (!held) return;
-  held.classList.remove("held");
-  held = null;
-  setTimeout(refreshTv, 200);
+// ホイールの中心から見た指の角度と、半径に対する距離
+function polar(ev) {
+  const r = wheel.getBoundingClientRect();
+  const x = ev.clientX - (r.left + r.width / 2), y = ev.clientY - (r.top + r.height / 2);
+  return { deg: Math.atan2(y, x) * 180 / Math.PI, dist: Math.hypot(x, y) / (r.width / 2) };
 }
 
-$("tv").addEventListener("pointerdown", (ev) => {
-  const b = ev.target.closest("button[data-repeat]");
-  if (!b || b.disabled || held || ev.button !== 0) return;
-  ev.preventDefault();  // 長押しで文字が選ばれたりメニューが出たりしないように
-  b.setPointerCapture(ev.pointerId);
-  held = b;
-  b.classList.add("held");
+wheel.addEventListener("pointerdown", (ev) => {
+  if (touch || ev.button !== 0 || wheelButton("Up").disabled) return;
+  if (ev.target.closest(".center")) return;  // 決定はふつうのボタン
+  ev.preventDefault();  // 文字が選ばれたりメニューが出たりしないように
+  wheel.setPointerCapture(ev.pointerId);
+  const button = ev.target.closest("button[data-wheel]");
+  const t = { id: ev.pointerId, button, deg: polar(ev).deg, acc: 0, mode: "wait", start: Date.now() };
+  touch = t;
   showError($("tv-error"), "");
-  holdRepeat(b);
+  if (button) {
+    button.classList.add("held");
+    t.timer = setTimeout(() => {
+      if (touch === t && t.mode === "wait") {
+        t.mode = "repeat";
+        repeatWhileHeld(t);
+      }
+    }, REPEAT_DELAY_MS);
+  }
 });
-for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
-  $("tv").addEventListener(type, release);
+
+wheel.addEventListener("pointermove", (ev) => {
+  const t = touch;
+  if (!t || ev.pointerId !== t.id || t.mode === "repeat") return;
+  const p = polar(ev);
+  let d = p.deg - t.deg;
+  if (d > 180) d -= 360;
+  if (d < -180) d += 360;
+  t.deg = p.deg;
+  if (p.dist < 0.2) return;  // 中心のそばでは角度が飛ぶので数えない
+  t.acc += d;
+  if (t.mode === "wait" && Math.abs(t.acc) >= TURN_START_DEG) {
+    t.mode = "turn";
+    clearTimeout(t.timer);
+    if (t.button) t.button.classList.remove("held");
+    wheel.classList.add("turning");
+  }
+  if (t.mode !== "turn") return;
+  while (Math.abs(t.acc) >= TURN_STEP_DEG) {
+    const clockwise = t.acc > 0;  // 画面は y が下向きなので、角度が増えると時計回り
+    t.acc -= Math.sign(t.acc) * TURN_STEP_DEG;
+    queue(wheelButton(clockwise ? "Down" : "Up"));
+    if (navigator.vibrate) navigator.vibrate(5);  // 対応している端末だけ、カチッと震える
+  }
+});
+
+function endTouch(ev) {
+  const t = touch;
+  if (!t || (ev && ev.pointerId !== undefined && ev.pointerId !== t.id)) return;
+  touch = null;
+  clearTimeout(t.timer);
+  if (t.button) t.button.classList.remove("held");
+  wheel.classList.remove("turning");
+  // 回さず、長押しにもならずに離したら、押した矢印を 1 回
+  if (t.mode === "wait" && t.button && ev && ev.type === "pointerup") queue(t.button);
+  setTimeout(refreshTv, 300);
 }
-window.addEventListener("blur", release);
-document.addEventListener("visibilitychange", release);
-$("tv").addEventListener("contextmenu", (ev) => {
-  if (ev.target.closest("button[data-repeat]")) ev.preventDefault();
-});
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  wheel.addEventListener(type, endTouch);
+}
+window.addEventListener("blur", () => endTouch(null));
+document.addEventListener("visibilitychange", () => endTouch(null));
+wheel.addEventListener("contextmenu", (ev) => ev.preventDefault());
 
 function el(tag, attrs = {}, ...children) {
   const e = document.createElement(tag);

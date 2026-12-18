@@ -69,15 +69,16 @@
     </div>
 
     <div class="remote">
-      <div class="dpad">
-        <span></span>
-        <button data-tv="remote" data-button="Up" data-repeat aria-label="上">▲</button>
-        <span></span>
-        <button data-tv="remote" data-button="Left" data-repeat aria-label="左">◀</button>
+      <!-- 十字キーは iPod のようなホイール。輪をなぞると上下、矢印は押すと 1 回・長押しでくり返し -->
+      <div class="wheel" id="wheel" title="輪をなぞると上下に動きます">
+        <button data-tv="remote" data-button="Up" data-wheel class="w-up" aria-label="上">▲</button>
+        <button data-tv="remote" data-button="Left" data-wheel class="w-left" aria-label="左">◀</button>
+        <button data-tv="remote" data-button="Right" data-wheel class="w-right" aria-label="右">▶</button>
+        <button data-tv="remote" data-button="Down" data-wheel class="w-down" aria-label="下">▼</button>
         <button data-tv="remote" data-button="Confirm" class="center">決定</button>
-        <button data-tv="remote" data-button="Right" data-repeat aria-label="右">▶</button>
+      </div>
+      <div class="row">
         <button data-tv="remote" data-button="Return">戻る</button>
-        <button data-tv="remote" data-button="Down" data-repeat aria-label="下">▼</button>
         <button data-tv="remote" data-button="Home">ホーム</button>
       </div>
       <div class="volch">

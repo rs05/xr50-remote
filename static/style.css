@@ -56,8 +56,7 @@ button {
   background: var(--bg); color: var(--text);
   cursor: pointer; touch-action: manipulation;
 }
-button:active, button.held { transform: scale(.97); }
-button[data-repeat] { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+button:active { transform: scale(.97); }
 button:disabled { opacity: .5; cursor: default; }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 button.current { border-color: var(--accent); color: var(--accent); font-weight: 600; }
@@ -71,11 +70,29 @@ summary { cursor: pointer; font-weight: 600; padding: .3rem 0; }
 details[open] summary { margin-bottom: .6rem; }
 details.off summary { color: var(--muted); cursor: default; }
 details.off summary::after { content: "（電源が入ると使えます）"; font-weight: normal; font-size: .85rem; }
-.dpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: .5rem; }
-.dpad .center { background: var(--accent); border-color: var(--accent); color: #fff; }
+/* 十字キーのホイール（iPod のような輪） */
+.wheel {
+  position: relative; width: min(17rem, 80vw); aspect-ratio: 1; margin: .3rem auto .8rem;
+  border-radius: 50%; border: 1px solid var(--border); background: var(--bg);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.wheel.turning { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.wheel button[data-wheel] {
+  position: absolute; width: 24%; height: 24%; min-height: 0; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 1.3rem;
+}
+.wheel button[data-wheel].held { color: var(--accent); background: var(--card); }
+.wheel button[data-wheel]:active { transform: none; }
+.w-up { top: 2%; left: 38%; }
+.w-down { bottom: 2%; left: 38%; }
+.w-left { left: 2%; top: 38%; }
+.w-right { right: 2%; top: 38%; }
+.wheel .center {
+  position: absolute; inset: 31%; min-height: 0; border-radius: 50%;
+  background: var(--accent); border-color: var(--accent); color: #fff;
+}
 .remote { margin-top: .8rem; }
 .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: .5rem; }
-.dpad button { min-height: 3.6rem; }
 /* 音量（左）・消音（中）・チャンネル（右）。リモコンと同じく ＋ が上 */
 .volch { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .5rem; margin: .8rem 0; }
 .volch .mute { grid-row: span 2; }
